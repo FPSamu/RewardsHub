@@ -4,6 +4,7 @@ import { MembershipPlanModel } from '../models/membershipPlan.model';
 import { ClientMembershipModel } from '../models/clientMembership.model';
 import { BusinessModel } from '../models/business.model';
 import { UserModel } from '../models/user.model';
+import { isBlocked, rejectBlockedCustomer } from '../helpers/accountBlock';
 
 // ---------------------------------------------------------------------------
 // Plan management (business authenticated)
@@ -36,6 +37,7 @@ export const getPlans = async (req: Request, res: Response): Promise<void> => {
 
 export const getPublicPlans = async (req: Request, res: Response): Promise<void> => {
     const { businessId } = req.params;
+    if (await isBlocked(BusinessModel, businessId)) { res.json([]); return; }
     const plans = await MembershipPlanModel.find({ businessId, isActive: true }).sort({ price: 1 });
     res.json(plans);
 };
@@ -77,6 +79,7 @@ export const deletePlan = async (req: Request, res: Response): Promise<void> => 
 export const getClientMembership = async (req: Request, res: Response): Promise<void> => {
     const business = req.business!;
     const { userId } = req.params;
+    if (await isBlocked(UserModel, userId)) { rejectBlockedCustomer(res); return; }
 
     // Auto-expire if needed
     await ClientMembershipModel.updateMany(
@@ -114,6 +117,7 @@ export const activateMembership = async (req: Request, res: Response): Promise<v
 
     const user = await UserModel.findById(userId).lean();
     if (!user) { res.status(404).json({ message: 'Usuario no encontrado' }); return; }
+    if (user.block) { rejectBlockedCustomer(res); return; }
 
     const plan = await MembershipPlanModel.findOne({ _id: planId, businessId: business.id, isActive: true });
     if (!plan) { res.status(404).json({ message: 'Plan no encontrado' }); return; }
@@ -181,6 +185,7 @@ export const redeemDailyBenefit = async (req: Request, res: Response): Promise<v
         res.status(404).json({ message: 'Membresía no encontrada o inactiva' });
         return;
     }
+    if (await isBlocked(UserModel, String(membership.userId))) { rejectBlockedCustomer(res); return; }
 
     if (membership.endDate < new Date()) {
         membership.status = 'expired';

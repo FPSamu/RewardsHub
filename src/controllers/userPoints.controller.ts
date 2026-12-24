@@ -9,6 +9,8 @@ import * as systemService from '../services/system.service';
 import * as userService from '../services/user.service';
 import * as transactionService from '../services/transaction.service';
 import * as businessService from '../services/business.service';
+import { isBlocked, rejectBlockedCustomer } from '../helpers/accountBlock';
+import { UserModel } from '../models/user.model';
 
 const resolveBranchId = (business: any, branchId?: string): { id?: string } => {
     const locations = business?.locations || [];
@@ -73,10 +75,11 @@ export const addPointsOrStamps = async (req: Request, res: Response) => {
     }
 
     // Validate user exists
-    const user = await userService.findUserById(userId);
-    if (!user) {
+    const found = await userService.findUserWithBlock(userId);
+    if (!found) {
         return res.status(404).json({ message: 'user not found' });
     }
+    if (found.isBlocked) return rejectBlockedCustomer(res);
 
     try {
         // Process points if purchaseAmount is provided
@@ -233,6 +236,8 @@ export const getUserPointsForBusiness = async (req: Request, res: Response) => {
     }
 
     try {
+        // Es lo primero que pide la caja al escanear: así el aviso sale antes de cobrar
+        if (await isBlocked(UserModel, userId)) return rejectBlockedCustomer(res);
         const businessPoints = await userPointsService.getUserPointsForBusiness(userId, business.id);
         if (!businessPoints) {
             return res.status(200).json({
@@ -351,10 +356,11 @@ export const subtractPointsOrStamps = async (req: Request, res: Response) => {
     }
 
     // Validate user exists
-    const user = await userService.findUserById(userId);
-    if (!user) {
+    const found = await userService.findUserWithBlock(userId);
+    if (!found) {
         return res.status(404).json({ message: 'user not found' });
     }
+    if (found.isBlocked) return rejectBlockedCustomer(res);
 
     try {
         // Process points if pointsToSubtract is provided

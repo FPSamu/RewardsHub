@@ -15,6 +15,7 @@ import { UserPointsModel, IBusinessPoints } from '../models/userPoints.model';
 import { RewardModel, IReward } from '../models/reward.model';
 import { BusinessModel } from '../models/business.model';
 import { NotificationLogModel } from '../models/notificationLog.model';
+import { NOT_BLOCKED } from '../helpers/accountBlock';
 import { sendEmail } from './email.service';
 import { evaluateFlag, getFlags } from './featureFlag.service';
 import { sendPushNotification, sendMultiplePushNotifications } from './firebase.service';
@@ -186,13 +187,13 @@ export const checkAndNotifyUser = async (userId: string): Promise<boolean> => {
         UserPointsModel.findOne({ userId: userObjectId }),
     ]);
 
-    if (!user || !user.isVerified || !userPoints?.businessPoints?.length) return false;
+    if (!user || user.block || !user.isVerified || !userPoints?.businessPoints?.length) return false;
 
     // Fetch all business names and rewards in parallel
     const businessIds = userPoints.businessPoints.map(bp => bp.businessId);
 
     const [businesses, allRewards] = await Promise.all([
-        BusinessModel.find({ _id: { $in: businessIds } }).select('_id name'),
+        BusinessModel.find({ _id: { $in: businessIds }, ...NOT_BLOCKED }).select('_id name'),
         RewardModel.find({ businessId: { $in: businessIds }, isActive: true }),
     ]);
 
@@ -210,6 +211,7 @@ export const checkAndNotifyUser = async (userId: string): Promise<boolean> => {
 
     for (const bp of userPoints.businessPoints) {
         const bizId = bp.businessId.toString();
+        if (!businessNameMap.has(bizId)) continue; // bloqueado o eliminado
         const bizName = businessNameMap.get(bizId) ?? 'Negocio';
         const rewards = rewardsByBusiness.get(bizId) ?? [];
         if (!rewards.length) continue;
@@ -326,7 +328,7 @@ export const runEngagementBatch = async (): Promise<{ sent: number; failed: numb
     const { title, body } = ENGAGEMENT_MESSAGES[dayIndex];
 
     const usersWithToken = await UserModel.find(
-        { fcmToken: { $exists: true, $ne: null } },
+        { fcmToken: { $exists: true, $ne: null }, ...NOT_BLOCKED },
         { fcmToken: 1 }
     ).lean();
 

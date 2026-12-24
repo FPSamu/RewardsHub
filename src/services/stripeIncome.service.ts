@@ -59,7 +59,8 @@ export const getMonthlyIncome = async (stripeCustomerIds: Set<string>): Promise<
     let free = 0;
     for (const sub of subscriptions) {
         const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer.id;
-        if (!stripeCustomerIds.has(customerId)) continue;
+        // Con los cobros pausados sigue 'active' en Stripe, pero no paga
+        if (!stripeCustomerIds.has(customerId) || sub.pause_collection) continue;
         const cents = monthlyCents(sub);
         if (cents === 0) free++;
         totals.set(sub.currency, (totals.get(sub.currency) ?? 0) + cents);

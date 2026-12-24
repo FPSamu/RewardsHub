@@ -1,4 +1,5 @@
 import { Schema, model, Document } from 'mongoose';
+import { accountBlockSchema, IAccountBlock } from './accountBlock.schema';
 import { IRotatedRefreshToken, rotatedRefreshTokenSchema } from './rotatedRefreshToken.schema';
 
 export interface IUser extends Document {
@@ -19,6 +20,8 @@ export interface IUser extends Document {
     fcmToken?: string;
     /** Cuenta de prueba o del equipo: no cuenta en las métricas. Se marca desde el panel de la plataforma. */
     isInternal?: boolean;
+    /** Cuenta suspendida desde el panel de la plataforma. */
+    block?: IAccountBlock | null;
 }
 
 const userSchema = new Schema<IUser>(
@@ -37,6 +40,7 @@ const userSchema = new Schema<IUser>(
         googleUid: { type: String },
         fcmToken: { type: String },
         isInternal: { type: Boolean },
+        block: { type: accountBlockSchema },
     },
     { timestamps: false }
 );
@@ -90,6 +94,7 @@ userSchema.set('toJSON', {
         delete ret.__v;
         delete ret.passHash;
         delete ret.isInternal;
+        delete ret.block;
         // do not expose refresh tokens in serialized output
         if (ret.refreshTokens) delete ret.refreshTokens;
         if (ret.rotatedRefreshTokens) delete ret.rotatedRefreshTokens;

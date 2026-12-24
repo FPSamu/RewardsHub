@@ -16,6 +16,8 @@ export interface ISubscription extends Document {
     currentPeriodStart?: Date;
     currentPeriodEnd?: Date;
     cancelAtPeriodEnd: boolean;
+    /** Cobros pausados por bloquear el negocio. '…_pending': Stripe aún no lo confirma. */
+    billingPause?: 'pause_pending' | 'paused' | 'resume_pending';
     createdAt: Date;
     updatedAt: Date;
 }
@@ -51,7 +53,8 @@ const subscriptionSchema = new Schema<ISubscription>(
         trialEnd: { type: Date },
         currentPeriodStart: { type: Date },
         currentPeriodEnd: { type: Date },
-        cancelAtPeriodEnd: { type: Boolean, default: false }
+        cancelAtPeriodEnd: { type: Boolean, default: false },
+        billingPause: { type: String, enum: ['pause_pending', 'paused', 'resume_pending'] }
     },
     { timestamps: true }
 );
@@ -65,6 +68,7 @@ subscriptionSchema.set('toJSON', {
     transform: (_doc: any, ret: any) => {
         delete ret._id;
         delete ret.__v;
+        delete ret.billingPause;
     },
 });
 

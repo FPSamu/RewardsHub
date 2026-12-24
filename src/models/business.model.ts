@@ -5,6 +5,7 @@
  * It mirrors the `User` model structure but is stored in a separate collection.
  */
 import { Schema, model, Document } from 'mongoose';
+import { accountBlockSchema, IAccountBlock } from './accountBlock.schema';
 import { IRotatedRefreshToken, rotatedRefreshTokenSchema } from './rotatedRefreshToken.schema';
 
 export interface ILocation {
@@ -39,6 +40,7 @@ export interface IBusiness extends Document {
     googleUid?: string;
     branchPassHash?: string;      // contraseña de sucursal para acceso de cajeros (sin Google)
     isInternal?: boolean;         // cuenta de prueba o del equipo: no cuenta en las métricas
+    block?: IAccountBlock | null; // suspendida desde el panel; no confundir con status
 }
 
 const locationSchema = new Schema<ILocation>(
@@ -74,6 +76,7 @@ const businessSchema = new Schema<IBusiness>(
         googleUid: { type: String },
         branchPassHash: { type: String },
         isInternal: { type: Boolean },
+        block: { type: accountBlockSchema },
     },
     { timestamps: false }
 );
@@ -123,6 +126,7 @@ businessSchema.set('toJSON', {
         delete ret.passHash;
         delete ret.branchPassHash;
         delete ret.isInternal;
+        delete ret.block;
         if (ret.refreshTokens) delete ret.refreshTokens;
         if (ret.rotatedRefreshTokens) delete ret.rotatedRefreshTokens;
     },

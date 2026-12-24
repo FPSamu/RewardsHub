@@ -27,3 +27,7 @@ export const subscriptionState = (
     }
     return sub.membershipStatus === 'active' ? 'unknown' : sub.membershipStatus;
 };
+
+/** ¿Stripe le seguiría cobrando? */
+export const canPauseBilling = (sub?: Pick<ISubscription, 'stripeSubscriptionId' | 'membershipStatus' | 'stripeStatus'> | null): boolean =>
+    Boolean(sub?.stripeSubscriptionId) && ['paying', 'trial', 'past_due', 'unknown'].includes(subscriptionState(sub));

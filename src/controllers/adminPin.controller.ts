@@ -5,24 +5,16 @@
  * verifyPin    — business verifies their PIN; returns whether it's temporary
  * changePin    — business changes their PIN (required on first use of temp PIN)
  */
-import crypto from 'crypto';
 import { Request, Response } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { isValidObjectId } from 'mongoose';
 import { BusinessModel } from '../models/business.model';
+import { generateRandomPin, SALT_ROUNDS, sendTemporaryPin } from '../services/adminPin.service';
 import { sendAdminPinEmail } from '../services/email.service';
 import { JWT_SECRET } from '../config/jwtSecret';
 
 const ADMIN_TOKEN_EXPIRY = '30m';
-
-const SALT_ROUNDS = 10;
-
-/** Generates a random alphanumeric PIN of given length */
-const generateRandomPin = (length = 8): string => {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no ambiguous chars (0/O, 1/I)
-    return Array.from({ length }, () => chars[crypto.randomInt(chars.length)]).join('');
-};
 
 /**
  * POST /business/admin-pin/generate
@@ -40,25 +32,12 @@ export const generatePin = async (req: Request, res: Response): Promise<void> =>
         return;
     }
 
-    const business = await BusinessModel.findById(businessId);
-    if (!business) {
+    const email = await sendTemporaryPin(businessId);
+    if (!email) {
         res.status(404).json({ message: 'Business not found' });
         return;
     }
-
-    const tempPin = generateRandomPin();
-    const pinHash = await bcrypt.hash(tempPin, SALT_ROUNDS);
-
-    // Primero el correo: si falla, el PIN anterior sigue valiendo y no queda
-    // guardado uno nuevo que nadie conoce.
-    await sendAdminPinEmail(business.email, business.username, tempPin);
-
-    business.adminPinHash = pinHash;
-    business.isAdminPinTemporary = true;
-    await business.save();
-
-    console.log(`🔑 [AdminPin] Temp PIN generated for business: ${business.username} (${business.email})`);
-    res.json({ message: `PIN temporal generado y enviado a ${business.email}` });
+    res.json({ message: `PIN temporal generado y enviado a ${email}` });
 };
 
 /**

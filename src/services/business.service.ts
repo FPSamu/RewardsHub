@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { BusinessModel, IBusiness, ILocation } from '../models/business.model';
+import { NOT_BLOCKED } from '../helpers/accountBlock';
 import * as geocodingService from './geocoding.service';
 
 /**
@@ -91,6 +92,12 @@ export const findCashierCredentials = async (email: string) => {
 export const findBusinessById = async (id: string) => {
     const doc = await BusinessModel.findById(id).exec();
     return doc ? toPublic(doc as IBusiness) : undefined;
+};
+
+/** La cuenta y si está bloqueada, en una sola lectura. toPublic no lleva el bloqueo: hay respuestas que lo devuelven tal cual. */
+export const findBusinessWithBlock = async (id: string) => {
+    const doc = await BusinessModel.findById(id).exec();
+    return doc ? { business: toPublic(doc as IBusiness), isBlocked: Boolean(doc.block) } : undefined;
 };
 
 export const addBranch = async (
@@ -250,7 +257,8 @@ export const findNearbyBusinesses = async (
             }
         },
         isVerified: true,
-        status: 'active'
+        status: 'active',
+        ...NOT_BLOCKED,
     }).exec();
 
     const results: any[] = [];
@@ -293,7 +301,8 @@ export const findBusinessesInBounds = async (
             }
         },
         isVerified: true,
-        status: 'active'
+        status: 'active',
+        ...NOT_BLOCKED,
     }).exec();
 
     const results: any[] = [];
@@ -331,7 +340,7 @@ export const getAllBusinesses = async (
     limit: number = 100
 ) => {
     if (latitude === undefined || longitude === undefined) {
-        const docs = await BusinessModel.find({ status: 'active', isVerified: true }).limit(limit).exec();
+        const docs = await BusinessModel.find({ status: 'active', isVerified: true, ...NOT_BLOCKED }).limit(limit).exec();
         // Endpoint público: solo lo necesario para mostrar el negocio en una lista
         return docs.map(doc => ({
             id: doc._id.toString(),

@@ -107,6 +107,24 @@ export const updateSubscriptionPlan = async (
     });
 };
 
+/** El panel espera la respuesta: mejor un aviso pronto que los 80 s que Stripe da por defecto. */
+const PANEL_REQUEST = { timeout: 10_000, maxNetworkRetries: 1 };
+
+/** Deja de cobrar: las facturas nuevas se anulan solas. No toca las que ya estaban abiertas. */
+export const pauseCollection = (subscriptionId: string) =>
+    stripe.subscriptions.update(subscriptionId, { pause_collection: { behavior: 'void' } }, PANEL_REQUEST);
+
+export const resumeCollection = (subscriptionId: string) =>
+    stripe.subscriptions.update(subscriptionId, { pause_collection: '' }, PANEL_REQUEST);
+
+export const listOpenInvoices = (stripeCustomerId: string) =>
+    stripe.invoices.list({ customer: stripeCustomerId, status: 'open', limit: 20 }, PANEL_REQUEST);
+
+export const dashboardUrl = (path: string): string => {
+    const mode = process.env.STRIPE_SECRET_KEY?.includes('_test_') ? 'test/' : '';
+    return `https://dashboard.stripe.com/${mode}${path}`;
+};
+
 /**
  * Retrieve subscription details from Stripe
  */
