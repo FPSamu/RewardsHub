@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { SUBSCRIPTION_STATES } from '../helpers/subscriptionState';
+import { EMAIL_RESULTS } from '../models/emailLog.model';
 import * as accounts from '../services/platformAccounts.service';
 import * as metrics from '../services/platformMetrics.service';
 
@@ -70,3 +71,11 @@ export const setInternal = async (req: Request, res: Response) => {
 };
 
 export const listAudit = async (req: Request, res: Response) => res.json(await accounts.listAudit(pageOf(req)));
+
+export const listEmails = async (req: Request, res: Response) => {
+    const result = EMAIL_RESULTS.find((r) => r === req.query.result);
+    if (req.query.result && !result) return badRequest(res, 'El filtro de resultado no es válido');
+    return res.json(await accounts.listEmails({ q: searchOf(req), result, page: pageOf(req) }));
+};
+
+export const listPushes = async (req: Request, res: Response) => res.json(await accounts.listPushes(pageOf(req)));

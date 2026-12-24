@@ -1,26 +1,8 @@
 import { Types } from 'mongoose';
 import { FLAG_APPS, FLAG_AUDIENCES, FLAG_PLATFORMS, FlagDefinition } from '../models/featureFlag.model';
-
-/** Error de validación con un mensaje que el panel puede mostrar tal cual. */
-export class FlagInputError extends Error {}
+import { fail, isDay, subset, text } from './panelInput';
 
 const MAX_IDS = 500;
-
-const fail = (message: string): never => {
-    throw new FlagInputError(message);
-};
-
-const text = (value: unknown, name: string, max: number): string => {
-    if (typeof value !== 'string' || !value.trim()) return fail(`${name} es obligatorio`);
-    if (value.trim().length > max) return fail(`${name} admite hasta ${max} caracteres`);
-    return value.trim();
-};
-
-const subset = <T extends string>(value: unknown, allowed: readonly T[], name: string): T[] => {
-    if (!Array.isArray(value) || value.length === 0) return fail(`Elige al menos un valor en ${name}`);
-    if (!value.every((v) => allowed.includes(v))) return fail(`${name} tiene un valor desconocido`);
-    return allowed.filter((a) => value.includes(a));
-};
 
 const ids = (value: unknown, name: string): string[] => {
     if (!Array.isArray(value)) return fail(`${name} debe ser una lista`);
@@ -31,11 +13,8 @@ const ids = (value: unknown, name: string): string[] => {
     return [...new Set(value.map((v) => new Types.ObjectId(v as string).toString()))];
 };
 
-const date = (value: unknown): string => {
-    const valid = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
-        && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
-    return valid ? (value as string) : fail('La fecha de revisión debe tener el formato AAAA-MM-DD');
-};
+const date = (value: unknown): string =>
+    (isDay(value) ? value : fail('La fecha de revisión debe tener el formato AAAA-MM-DD'));
 
 const parsers: { [K in keyof FlagDefinition]: (value: unknown) => FlagDefinition[K] } = {
     key: (v) => typeof v === 'string' && /^[a-z][a-z0-9_]{2,49}$/.test(v)

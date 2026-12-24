@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import type { Transporter } from 'nodemailer';
+import { EmailInfo, logEmail } from './messageLog.service';
 
 // Configuración del transporter de Nodemailer
 let transporter: Transporter | null = null;
@@ -51,9 +52,10 @@ const initializeTransporter = (): Transporter => {
 
 /**
  * Función central para enviar correos usando Nodemailer.
- * Soporta HTML y texto plano.
+ * Soporta HTML y texto plano. `info` va al historial del panel, que nunca
+ * recibe el asunto ni el contenido.
  */
-export const sendEmail = async (to: string, subject: string, html: string, text?: string) => {
+export const sendEmail = async (to: string, subject: string, html: string, info: EmailInfo, text?: string) => {
     const from = process.env.EMAIL_FROM || process.env.EMAIL_USER || 'rewardshubplat@gmail.com';
 
     try {
@@ -67,13 +69,15 @@ export const sendEmail = async (to: string, subject: string, html: string, text?
             text: text || html.replace(/<[^>]*>/g, ''), // Fallback a texto plano sin HTML
         };
 
-        const info = await emailTransporter.sendMail(mailOptions);
+        const sent = await emailTransporter.sendMail(mailOptions);
         console.log(`✅ Email enviado exitosamente a: ${to}`);
-        console.log(`📧 Message ID: ${info.messageId}`);
+        console.log(`📧 Message ID: ${sent.messageId}`);
+        await logEmail(to, info);
 
-        return { success: true, messageId: info.messageId };
+        return { success: true, messageId: sent.messageId };
     } catch (error: any) {
         console.error('❌ Error al enviar email:', error);
+        await logEmail(to, info, error);
 
         if (error.code === 'EAUTH') {
             console.error('⚠️ Error de autenticación. Verifica EMAIL_USER y EMAIL_PASSWORD');
@@ -107,7 +111,7 @@ export const sendVerificationEmail = async (to: string, token: string, isBusines
         </div>
     `;
 
-    return sendEmail(to, subject, html);
+    return sendEmail(to, subject, html, { type: 'verification', accountType: isBusiness ? 'business' : 'customer' });
 };
 
 export const sendPasswordResetEmail = async (to: string, token: string, isBusiness: boolean = false) => {
@@ -131,7 +135,7 @@ export const sendPasswordResetEmail = async (to: string, token: string, isBusine
         </div>
     `;
 
-    return sendEmail(to, subject, html);
+    return sendEmail(to, subject, html, { type: 'password_reset', accountType: isBusiness ? 'business' : 'customer' });
 };
 
 export const sendAdminPinEmail = async (to: string, businessName: string, tempPin: string) => {
@@ -162,7 +166,7 @@ export const sendAdminPinEmail = async (to: string, businessName: string, tempPi
                 Si no solicitaste este PIN, ignora este correo.
             </p>
         </div>`;
-    return sendEmail(to, subject, html);
+    return sendEmail(to, subject, html, { type: 'admin_pin', accountType: 'business' });
 };
 
 export const sendRewardReminderEmail = async (to: string, businessName: string, rewardTitle: string, message?: string) => {
@@ -181,5 +185,5 @@ export const sendRewardReminderEmail = async (to: string, businessName: string, 
         </div>
     `;
 
-    return sendEmail(to, subject, html);
+    return sendEmail(to, subject, html, { type: 'reward_reminder', accountType: 'customer' });
 };

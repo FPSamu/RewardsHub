@@ -21,6 +21,7 @@ import passRoutes from './routes/pass.routes';
 import membershipRoutes from './routes/membership.routes';
 import appVersionRoutes from './routes/appVersion.routes';
 import flagRoutes from './routes/flag.routes';
+import homeCardRoutes from './routes/homeCard.routes';
 import platformAdminRoutes from './routes/platformAdmin.routes';
 
 const app = express();
@@ -112,6 +113,7 @@ app.use('/passes', passRoutes);
 app.use('/memberships', membershipRoutes);
 app.use('/app-version', appVersionRoutes);
 app.use('/flags', flagRoutes);
+app.use('/home-card', homeCardRoutes);
 app.use('/platform-admin', platformAdminRoutes);
 
 export default app;

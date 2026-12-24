@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { Model } from 'mongoose';
-import { FlagInputError, parseFlagChanges, parseNewFlag } from '../helpers/flagInput';
+import { parseFlagChanges, parseNewFlag } from '../helpers/flagInput';
+import { PanelInputError } from '../helpers/panelInput';
 import { FlagDefinition } from '../models/featureFlag.model';
 import { BusinessModel } from '../models/business.model';
 import { UserModel } from '../models/user.model';
@@ -18,7 +19,7 @@ const assertAccountsExist = async ({ userIds, businessIds }: Partial<FlagDefinit
         if (!ids?.length) return;
         const found = new Set((await model.find({ _id: { $in: ids } }, { _id: 1 }).lean()).map((d: any) => String(d._id)));
         const missing = ids.filter((id) => !found.has(id));
-        if (missing.length) throw new FlagInputError(`No existe ${label} con id ${missing.slice(0, 3).join(', ')}`);
+        if (missing.length) throw new PanelInputError(`No existe ${label} con id ${missing.slice(0, 3).join(', ')}`);
     };
     await Promise.all([check(UserModel, userIds, 'un cliente'), check(BusinessModel, businessIds, 'un negocio')]);
 };
@@ -28,7 +29,7 @@ const respond = async (res: Response, status: number, run: () => Promise<FlagDef
     try {
         return res.status(status).json({ flag: await run() });
     } catch (err: any) {
-        if (err instanceof FlagInputError) return res.status(400).json({ message: err.message });
+        if (err instanceof PanelInputError) return res.status(400).json({ message: err.message });
         if (err instanceof flagService.FlagError) return res.status(err.status).json({ message: err.message });
         // Dos altas simultáneas con la misma clave
         if (err?.code === 11000) return res.status(409).json({ message: 'Ya existe una función con esa clave' });

@@ -18,6 +18,7 @@ import { NotificationLogModel } from '../models/notificationLog.model';
 import { NOT_BLOCKED } from '../helpers/accountBlock';
 import { sendEmail } from './email.service';
 import { evaluateFlag, getFlags } from './featureFlag.service';
+import { logPush } from './messageLog.service';
 import { sendPushNotification, sendMultiplePushNotifications } from './firebase.service';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -171,23 +172,28 @@ const buildNotificationEmail = (
 
 // ─── Per-user check ───────────────────────────────────────────────────────────
 
-/**
- * Evaluates a single user and sends a notification email if warranted.
- * Returns true if an email was sent.
- */
-export const checkAndNotifyUser = async (userId: string): Promise<boolean> => {
+/** What went out to one user. `push` is absent when they have no registered phone. */
+interface UserNotice {
+    emailed: boolean;
+    push?: 'accepted' | 'failed';
+}
+
+const NOTHING_SENT: UserNotice = { emailed: false };
+
+/** Evaluates a single user and sends a notification email if warranted. */
+const checkAndNotifyUser = async (userId: string): Promise<UserNotice> => {
     const userObjectId = new Types.ObjectId(userId);
 
     // Skip if notified recently (TTL handles cleanup, just check existence)
     const recentLog = await NotificationLogModel.findOne({ userId: userObjectId });
-    if (recentLog) return false;
+    if (recentLog) return NOTHING_SENT;
 
     const [user, userPoints] = await Promise.all([
         UserModel.findById(userObjectId),
         UserPointsModel.findOne({ userId: userObjectId }),
     ]);
 
-    if (!user || user.block || !user.isVerified || !userPoints?.businessPoints?.length) return false;
+    if (!user || user.block || !user.isVerified || !userPoints?.businessPoints?.length) return NOTHING_SENT;
 
     // Fetch all business names and rewards in parallel
     const businessIds = userPoints.businessPoints.map(bp => bp.businessId);
@@ -222,7 +228,7 @@ export const checkAndNotifyUser = async (userId: string): Promise<boolean> => {
         }
     }
 
-    if (!summaries.length) return false;
+    if (!summaries.length) return NOTHING_SENT;
 
     const totalAvailable = summaries.reduce((n, s) => n + s.available.length, 0);
     const totalClose = summaries.reduce((n, s) => n + s.close.length, 0);
@@ -231,15 +237,22 @@ export const checkAndNotifyUser = async (userId: string): Promise<boolean> => {
         ? `🎉 Tienes ${totalAvailable} recompensa${totalAvailable > 1 ? 's' : ''} lista${totalAvailable > 1 ? 's' : ''} para canjear`
         : `⚡ ¡Estás cerca de conseguir una recompensa!`;
 
-    await sendEmail(user.email, subject, buildNotificationEmail(user.username, summaries));
+    await sendEmail(user.email, subject, buildNotificationEmail(user.username, summaries),
+        { type: 'rewards_summary', accountType: 'customer' });
+
+    const notice: UserNotice = { emailed: true };
 
     if (user.fcmToken) {
         const pushBody = totalAvailable > 0
             ? `Tienes ${totalAvailable} recompensa${totalAvailable > 1 ? 's' : ''} lista${totalAvailable > 1 ? 's' : ''} para canjear en tus negocios favoritos.`
             : `Estás muy cerca de conseguir una recompensa. ¡Una visita más y la tienes!`;
-        await sendPushNotification(user.fcmToken, subject, pushBody).catch(err =>
-            console.error('[Notifications] Push failed for user', userId, err?.message)
-        );
+        try {
+            await sendPushNotification(user.fcmToken, subject, pushBody);
+            notice.push = 'accepted';
+        } catch (err: any) {
+            console.error('[Notifications] Push failed for user', userId, err?.message);
+            notice.push = 'failed';
+        }
     }
 
     await NotificationLogModel.create({
@@ -248,7 +261,23 @@ export const checkAndNotifyUser = async (userId: string): Promise<boolean> => {
         rewardsClose: totalClose,
     });
 
-    return true;
+    return notice;
+};
+
+/** Notifies in chunks, saves the push totals and returns how many people got an email. */
+const notifyUsers = async (userIds: string[], chunkSize: number, businessId?: string): Promise<number> => {
+    let sent = 0;
+    const push = { accepted: 0, failed: 0 };
+    for (let i = 0; i < userIds.length; i += chunkSize) {
+        const results = await Promise.allSettled(userIds.slice(i, i + chunkSize).map(checkAndNotifyUser));
+        for (const result of results) {
+            if (result.status !== 'fulfilled') continue;
+            if (result.value.emailed) sent++;
+            if (result.value.push) push[result.value.push]++;
+        }
+    }
+    await logPush({ type: 'rewards', businessId, ...push });
+    return sent;
 };
 
 // ─── Batch runner ─────────────────────────────────────────────────────────────
@@ -261,17 +290,8 @@ export const runNotificationBatch = async (): Promise<{ processed: number; sent:
     console.log('📬 [Notifications] Starting notification batch...');
 
     const allUserPoints = await UserPointsModel.find({}, { userId: 1 }).lean();
-    let sent = 0;
-
     // Process in chunks of 20 to avoid memory pressure
-    const chunkSize = 20;
-    for (let i = 0; i < allUserPoints.length; i += chunkSize) {
-        const chunk = allUserPoints.slice(i, i + chunkSize);
-        const results = await Promise.allSettled(
-            chunk.map(up => checkAndNotifyUser(up.userId.toString()))
-        );
-        sent += results.filter(r => r.status === 'fulfilled' && r.value === true).length;
-    }
+    const sent = await notifyUsers(allUserPoints.map(up => up.userId.toString()), 20);
 
     console.log(`📬 [Notifications] Batch complete. Processed: ${allUserPoints.length}, Sent: ${sent}`);
     return { processed: allUserPoints.length, sent };
@@ -293,11 +313,7 @@ export const notifyBusinessUsers = async (
         { userId: 1 }
     ).lean();
 
-    let sent = 0;
-    const results = await Promise.allSettled(
-        usersWithPoints.map(up => checkAndNotifyUser(up.userId.toString()))
-    );
-    sent = results.filter(r => r.status === 'fulfilled' && r.value === true).length;
+    const sent = await notifyUsers(usersWithPoints.map(up => up.userId.toString()), 20, businessId);
 
     console.log(`📬 [Notifications] Business trigger done. Processed: ${usersWithPoints.length}, Sent: ${sent}`);
     return { processed: usersWithPoints.length, sent };
@@ -355,6 +371,7 @@ export const runEngagementBatch = async (): Promise<{ sent: number; failed: numb
         failed += result.failureCount;
     }
 
+    await logPush({ type: 'engagement', title, body, accepted: sent, failed });
     console.log(`📲 [Engagement] Batch done. Sent: ${sent}, Failed: ${failed}`);
     return { sent, failed };
 };

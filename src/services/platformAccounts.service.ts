@@ -10,7 +10,10 @@ import { searchRegex } from '../helpers/searchText';
 import { canPauseBilling, SubscriptionState, subscriptionState } from '../helpers/subscriptionState';
 import { IAccountBlock } from '../models/accountBlock.schema';
 import { BusinessModel } from '../models/business.model';
+import { EmailLogModel, EmailResult, IEmailLog } from '../models/emailLog.model';
+import { HomeCardModel } from '../models/homeCard.model';
 import { IPlatformAuditLog, PlatformAuditLogModel } from '../models/platformAuditLog.model';
+import { PushLogModel } from '../models/pushLog.model';
 import { SubscriptionModel } from '../models/subscription.model';
 import { SystemModel } from '../models/system.model';
 import { ITransaction, TransactionModel } from '../models/transaction.model';
@@ -245,10 +248,10 @@ export const setInternal = async (type: AccountType, id: string, isInternal: boo
 
 // ─── Registro ─────────────────────────────────────────────────────────────────
 
-const namesOf = async (model: Model<any>, ids: string[]): Promise<Map<string, string>> => {
+const namesOf = async (model: Model<any>, ids: string[], field = 'username'): Promise<Map<string, string>> => {
     if (!ids.length) return new Map();
-    const docs = await model.find({ _id: { $in: ids } }, { username: 1 }).lean();
-    return new Map(docs.map((d: any) => [String(d._id), d.username]));
+    const docs = await model.find({ _id: { $in: ids } }, { [field]: 1 }).lean();
+    return new Map(docs.map((d: any) => [String(d._id), d[field]]));
 };
 
 /** Solo los campos que cambiaron. */
@@ -265,19 +268,62 @@ export const listAudit = async (number: number) => {
         PlatformAuditLogModel.find().sort({ createdAt: -1, _id: -1 }).skip((number - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean(),
         PlatformAuditLogModel.countDocuments(),
     ]);
-    const idsOf = (type: AccountType) => logs.filter((l) => l.targetType === type).map((l) => l.targetId);
-    const [customers, businesses] = await Promise.all([
-        namesOf(UserModel, idsOf('customer')), namesOf(BusinessModel, idsOf('business')),
+    const idsOf = (type: string) => logs.filter((l) => l.targetType === type).map((l) => l.targetId);
+    const [customer, business, homeCard] = await Promise.all([
+        namesOf(UserModel, idsOf('customer')), namesOf(BusinessModel, idsOf('business')), namesOf(HomeCardModel, idsOf('homeCard'), 'title'),
     ]);
+    const names: Record<string, Map<string, string>> = { customer, business, homeCard };
     return page(logs.map((l) => ({
         id: String(l._id),
         createdAt: l.createdAt,
         action: l.action,
         targetType: l.targetType,
         targetId: l.targetId,
-        targetName: (l.targetType === 'customer' ? customers : businesses).get(l.targetId) ?? null,
+        targetName: names[l.targetType]?.get(l.targetId) ?? null,
         reason: l.reason ?? null,
         ip: l.ip ?? null,
         changes: changesOf(l),
+    })), total, number);
+};
+
+// ─── Historial de correos y notificaciones ────────────────────────────────────
+
+export const listEmails = async (query: { q?: string; result?: EmailResult; page: number }) => {
+    const filter: FilterQuery<IEmailLog> = {
+        ...(query.q && { recipient: searchRegex(query.q) }),
+        ...(query.result && { result: query.result }),
+    };
+    const [logs, total] = await Promise.all([
+        EmailLogModel.find(filter).sort({ createdAt: -1, _id: -1 }).skip((query.page - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean(),
+        EmailLogModel.countDocuments(filter),
+    ]);
+    return page(logs.map((l) => ({
+        id: String(l._id),
+        createdAt: l.createdAt,
+        type: l.type,
+        recipient: l.recipient,
+        accountType: l.accountType,
+        accountId: l.accountId ? String(l.accountId) : null,
+        result: l.result,
+        errorCode: l.errorCode ?? null,
+    })), total, query.page);
+};
+
+export const listPushes = async (number: number) => {
+    const [logs, total] = await Promise.all([
+        PushLogModel.find().sort({ createdAt: -1, _id: -1 }).skip((number - 1) * PAGE_SIZE).limit(PAGE_SIZE).lean(),
+        PushLogModel.countDocuments(),
+    ]);
+    const names = await namesOf(BusinessModel, logs.filter((l) => l.businessId).map((l) => String(l.businessId)));
+    return page(logs.map((l) => ({
+        id: String(l._id),
+        createdAt: l.createdAt,
+        type: l.type,
+        title: l.title ?? null,
+        body: l.body ?? null,
+        businessId: l.businessId ? String(l.businessId) : null,
+        businessName: names.get(String(l.businessId)) ?? null,
+        accepted: l.accepted,
+        failed: l.failed,
     })), total, number);
 };
