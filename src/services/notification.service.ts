@@ -16,6 +16,7 @@ import { RewardModel, IReward } from '../models/reward.model';
 import { BusinessModel } from '../models/business.model';
 import { NotificationLogModel } from '../models/notificationLog.model';
 import { sendEmail } from './email.service';
+import { evaluateFlag, getFlags } from './featureFlag.service';
 import { sendPushNotification, sendMultiplePushNotifications } from './firebase.service';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -313,6 +314,14 @@ const ENGAGEMENT_MESSAGES = [
 ];
 
 export const runEngagementBatch = async (): Promise<{ sent: number; failed: number }> => {
+    // Se evalúa por persona, para que desde el panel se pueda apagar del todo o
+    // mandar solo a unas cuentas o a un porcentaje.
+    const flag = (await getFlags()).find(f => f.key === 'daily_engagement_push');
+    if (!flag?.enabled) {
+        console.log('📲 [Engagement] daily_engagement_push apagado, no se envía.');
+        return { sent: 0, failed: 0 };
+    }
+
     const dayIndex = new Date().getDay();
     const { title, body } = ENGAGEMENT_MESSAGES[dayIndex];
 
@@ -321,7 +330,10 @@ export const runEngagementBatch = async (): Promise<{ sent: number; failed: numb
         { fcmToken: 1 }
     ).lean();
 
-    const tokens = usersWithToken.map(u => u.fcmToken as string).filter(Boolean);
+    const tokens = usersWithToken
+        .filter(u => evaluateFlag(flag, { app: 'server', userId: String(u._id) }))
+        .map(u => u.fcmToken as string)
+        .filter(Boolean);
     if (tokens.length === 0) {
         console.log('📲 [Engagement] No users with FCM token, skipping.');
         return { sent: 0, failed: 0 };

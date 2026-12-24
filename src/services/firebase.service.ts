@@ -39,6 +39,33 @@ export const verifyIdToken = async (idToken: string): Promise<FirebaseTokenPaylo
     }
 };
 
+export interface PlatformAdminToken {
+    uid: string;
+    emailVerified: boolean;
+    signInProvider: string;
+    /** Segundos desde epoch en que la persona inició sesión (no cambia al renovar el token). */
+    authTime: number;
+}
+
+/**
+ * Token del panel de la plataforma. A diferencia de verifyIdToken, consulta a
+ * Firebase para rechazar cuentas deshabilitadas y sesiones revocadas.
+ */
+export const verifyPlatformAdminToken = async (idToken: string): Promise<PlatformAdminToken> => {
+    try {
+        const decoded = await getAdmin().auth().verifyIdToken(idToken, true);
+        return {
+            uid: decoded.uid,
+            emailVerified: decoded.email_verified === true,
+            signInProvider: decoded.firebase.sign_in_provider,
+            authTime: decoded.auth_time,
+        };
+    } catch (err: any) {
+        console.error('[Firebase] verifyPlatformAdminToken failed:', err?.errorInfo?.code || err?.message);
+        throw err;
+    }
+};
+
 /** Elimina una cuenta de Firebase por uid. Usado para revertir si el registro en MongoDB falla. */
 export const deleteUser = async (uid: string): Promise<void> => {
     try {

@@ -25,6 +25,8 @@ declare global {
     interface Request {
       user?: User;
       business?: Business;
+      /** Solo en /platform-admin/*, puesto por requirePlatformAdmin */
+      platformAdmin?: { uid: string };
     }
   }
 }
