@@ -4,6 +4,7 @@ import * as userService from '../services/user.service';
 import * as businessService from '../services/business.service';
 import * as authService from '../services/auth.service';
 import * as firebaseService from '../services/firebase.service';
+import { isBlocked, rejectBlockedAccount } from '../helpers/accountBlock';
 import { UserModel } from '../models/user.model';
 import { BusinessModel } from '../models/business.model';
 import { UserPointsModel } from '../models/userPoints.model';
@@ -35,6 +36,7 @@ export const login = async (req: Request, res: Response) => {
     // Buscar en users
     const user = await userService.findUserByEmail(email);
     if (user) {
+        if (await isBlocked(UserModel, user.id)) return rejectBlockedAccount(res, 403);
         const { accessToken, refreshToken } = authService.issueTokenPair(user.id, 'user');
         await authService.addRefreshToken(UserModel, user.id, refreshToken);
         return res.json({
@@ -55,6 +57,7 @@ export const login = async (req: Request, res: Response) => {
     // Buscar en businesses
     const biz = await businessService.findBusinessByEmail(email);
     if (biz) {
+        if (await isBlocked(BusinessModel, biz.id)) return rejectBlockedAccount(res, 403);
         const { accessToken, refreshToken } = authService.issueTokenPair(biz.id, 'business');
         await authService.addRefreshToken(BusinessModel, biz.id, refreshToken);
         return res.json({
@@ -343,6 +346,9 @@ export const refresh = async (req: Request, res: Response) => {
         const payload = authService.verifyRefreshToken(refreshToken);
         const model = payload.role === 'business' ? BusinessModel : UserModel;
 
+        // Antes de buscar el token: al bloquear se vaciaron, y respondería 401 sin explicar nada
+        if (await isBlocked(model, payload.sub)) return rejectBlockedAccount(res, 403);
+
         const ok = await authService.hasRefreshToken(model, payload.sub, refreshToken);
         if (!ok) {
             // El token no está activo, pero puede ser una carrera entre pestañas:
@@ -396,6 +402,8 @@ export const cashierLogin = async (req: Request, res: Response) => {
 
     const ok = await bcrypt.compare(password, passwordHash);
     if (!ok) return res.status(401).json({ message: 'invalid credentials' });
+    // Después de la contraseña, para no revelar a cualquiera que la cuenta está bloqueada
+    if (await isBlocked(BusinessModel, biz.id)) return rejectBlockedAccount(res, 403);
 
     const { accessToken, refreshToken } = authService.issueTokenPair(biz.id, 'business');
     await authService.addRefreshToken(BusinessModel, biz.id, refreshToken);

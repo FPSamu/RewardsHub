@@ -51,6 +51,12 @@ export const findUserById = async (id: string) => {
     return doc ? toPublic(doc as IUser) : undefined;
 };
 
+/** La cuenta y si está bloqueada, en una sola lectura. */
+export const findUserWithBlock = async (id: string) => {
+    const doc = await UserModel.findById(id).exec();
+    return doc ? { user: toPublic(doc as IUser), isBlocked: Boolean(doc.block) } : undefined;
+};
+
 export const updateUser = async (
     userId: string,
     updates: { username?: string; email?: string; password?: string }

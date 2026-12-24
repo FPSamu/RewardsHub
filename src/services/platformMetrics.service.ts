@@ -61,6 +61,7 @@ export interface BusinessOverview {
     googleUid?: string;
     createdAt: Date;
     isInternal: boolean;
+    isBlocked: boolean;
     branches: number;
     hasSystem: boolean;
     subscription: SubscriptionState;
@@ -83,7 +84,7 @@ export const businessActivityMatch = async (): Promise<FilterQuery<ITransaction>
 export const getBusinessOverviews = async (includeInternal = false): Promise<BusinessOverview[]> => {
     const { list } = await cached(`overviews:${includeInternal}`, async () => {
         const [businesses, subscriptions, withSystem, activity] = await Promise.all([
-            BusinessModel.find({}, { username: 1, email: 1, googleUid: 1, createdAt: 1, isInternal: 1, 'locations._id': 1 })
+            BusinessModel.find({}, { username: 1, email: 1, googleUid: 1, createdAt: 1, isInternal: 1, 'block.at': 1, 'locations._id': 1 })
                 .sort({ createdAt: -1, _id: -1 }).lean(),
             SubscriptionModel.find({}, { businessId: 1, membershipStatus: 1, stripeStatus: 1, trialEnd: 1, stripeCustomerId: 1 }).lean(),
             SystemModel.distinct('businessId'),
@@ -107,6 +108,7 @@ export const getBusinessOverviews = async (includeInternal = false): Promise<Bus
                     googleUid: b.googleUid,
                     createdAt: b.createdAt,
                     isInternal: b.isInternal === true,
+                    isBlocked: Boolean(b.block),
                     branches: b.locations?.length ?? 0,
                     hasSystem: systems.has(id),
                     subscription: subscriptionState(sub),

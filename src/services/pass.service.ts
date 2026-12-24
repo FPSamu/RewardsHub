@@ -11,6 +11,7 @@ import { Types } from 'mongoose';
 import { PKPass } from 'passkit-generator';
 import sharp from 'sharp';
 import jwt from 'jsonwebtoken';
+import { NOT_BLOCKED } from '../helpers/accountBlock';
 import { UserModel } from '../models/user.model';
 import { UserPointsModel } from '../models/userPoints.model';
 import { RewardModel } from '../models/reward.model';
@@ -89,6 +90,7 @@ export async function getUserPassData(userId: string): Promise<UserPassData> {
     if (redeemableIds.size > 0) {
         const businesses = await BusinessModel.find({
             _id: { $in: Array.from(redeemableIds) },
+            ...NOT_BLOCKED,
         })
             .select('name')
             .lean();

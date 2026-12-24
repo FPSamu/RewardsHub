@@ -172,6 +172,18 @@ A flag turns on or off code that is already deployed. Defaults live in `src/conf
 
 `npm run backfill-stripe-status` fills `stripeStatus` and `trialEnd` on subscriptions created before 1.2.0. It only prints what it would change; add `-- --apply --db=NAME` to save.
 
+### Blocking accounts
+
+`POST /platform-admin/accounts/:type/:id/block` and `/unblock` (`type`: `customer` or `business`) need a `reason`, which stays internal.
+
+- The block lives in `block`, not in the business `status`. `status` follows the subscription, so a payment would undo the block.
+- Any signed-in request gets 401 `ACCOUNT_BLOCKED`; `/auth/refresh`, `/auth/login` and `/auth/cashier-login` get 403 with the same code. The web and the apps rely on exactly these responses.
+- New public queries over businesses must include `NOT_BLOCKED` (`src/helpers/accountBlock.ts`).
+- `pauseBilling: true` also pauses the Stripe subscription, and unblocking resumes it. `billingFailed: true` means the block was saved but Stripe failed: repeat the request to try again.
+- `SUPPORT_EMAIL` sets the contact shown to a blocked account.
+
+`POST /platform-admin/businesses/:id/temporary-pin` emails the business a new temporary admin PIN.
+
 ---
 
 ## 📁 Additional Documentation

@@ -100,6 +100,12 @@ export const claimCode = async (req: Request, res: Response, next: NextFunction)
         if (redemption.isRedeemed) return res.status(409).json({ message: 'Code already redeemed' });
         if (new Date() > redemption.expiresAt) return res.status(400).json({ message: 'Code expired' });
 
+        // El código sigue guardado: si el negocio vuelve antes de que venza, se puede usar
+        const business = await BusinessModel.findById(redemption.businessId);
+        if (business?.block) {
+            return res.status(409).json({ code: 'BUSINESS_UNAVAILABLE', message: 'Este negocio no está disponible por el momento' });
+        }
+
         const systems = await systemService.findSystemsByBusinessId(redemption.businessId.toString());
         
         const pointsSystem = systems.find(s => s.type === 'points' && s.isActive);
@@ -150,8 +156,6 @@ export const claimCode = async (req: Request, res: Response, next: NextFunction)
             redemption.amount,
             stampSystemsToAdd
         );
-
-        const business = await BusinessModel.findById(redemption.businessId);
 
         const transactionItemsForService = transactionItems.map(item => ({
             rewardSystemId: item.rewardSystemId.toString(),

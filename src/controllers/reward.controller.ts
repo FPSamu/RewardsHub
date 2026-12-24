@@ -6,6 +6,8 @@
  */
 import { Request, Response, NextFunction } from 'express';
 import * as rewardService from '../services/reward.service';
+import { isBlocked } from '../helpers/accountBlock';
+import { BusinessModel } from '../models/business.model';
 
 /**
  * Create a new reward.
@@ -267,7 +269,10 @@ export const getRewardsByBusinessId = async (
         }
 
         const includeInactive = req.query.includeInactive === 'true';
-        const rewards = await rewardService.findRewardsByBusinessId(businessId, includeInactive);
+        // Lista vacía y no un error: es lo que las apps ya saben mostrar
+        const rewards = (await isBlocked(BusinessModel, businessId))
+            ? []
+            : await rewardService.findRewardsByBusinessId(businessId, includeInactive);
         res.json(rewards);
     } catch (error) {
         next(error);

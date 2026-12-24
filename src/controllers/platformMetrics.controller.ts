@@ -3,10 +3,10 @@ import { SUBSCRIPTION_STATES } from '../helpers/subscriptionState';
 import * as accounts from '../services/platformAccounts.service';
 import * as metrics from '../services/platformMetrics.service';
 
-const badRequest = (res: Response, message: string) => res.status(400).json({ message });
-const notFound = (res: Response) => res.status(404).json({ message: 'No existe esa cuenta' });
+export const badRequest = (res: Response, message: string) => res.status(400).json({ message });
+export const notFound = (res: Response) => res.status(404).json({ message: 'No existe esa cuenta' });
 
-const isId = (value: string) => /^[0-9a-f]{24}$/i.test(value);
+export const isId = (value: string) => /^[0-9a-f]{24}$/i.test(value);
 const includeInternal = (req: Request) => req.query.includeInternal === 'true';
 
 /** Página desde 1; lo que no sea un número válido cuenta como la primera. */

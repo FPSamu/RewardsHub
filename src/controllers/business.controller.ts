@@ -4,6 +4,8 @@ import * as authService from '../services/auth.service';
 import * as uploadService from '../services/upload.service';
 import * as emailService from '../services/email.service';
 import { BusinessModel } from '../models/business.model';
+import { UserModel } from '../models/user.model';
+import { rejectBlockedCustomer } from '../helpers/accountBlock';
 
 export const verifyEmail = async (req: Request, res: Response) => {
     const { token } = req.query;
@@ -64,6 +66,7 @@ export const sendRewardReminder = async (req: Request, res: Response) => {
     if (!userEmail || !rewardTitle) return res.status(400).json({ message: 'User email and reward title required' });
 
     try {
+        if (await UserModel.exists({ email: String(userEmail).toLowerCase(), block: { $ne: null } })) return rejectBlockedCustomer(res);
         await emailService.sendRewardReminderEmail(userEmail, biz.username, rewardTitle, message);
         return res.json({ message: 'Reminder sent successfully' });
     } catch (error) {
@@ -149,8 +152,9 @@ export const getBusinessById = async (req: Request, res: Response) => {
     if (!id) return res.status(400).json({ message: 'business id is required' });
 
     try {
-        const business = await businessService.findBusinessById(id);
-        if (!business) return res.status(404).json({ message: 'business not found' });
+        const found = await businessService.findBusinessWithBlock(id);
+        if (!found || found.isBlocked) return res.status(404).json({ message: 'business not found' });
+        const { business } = found;
         return res.json({
             id: business.id, username: business.username,
             status: business.status, address: business.address,

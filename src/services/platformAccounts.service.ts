@@ -7,7 +7,8 @@
 import mongoose, { FilterQuery, Model } from 'mongoose';
 import { rollingPeriods } from '../helpers/mexicoTime';
 import { searchRegex } from '../helpers/searchText';
-import { SubscriptionState, subscriptionState } from '../helpers/subscriptionState';
+import { canPauseBilling, SubscriptionState, subscriptionState } from '../helpers/subscriptionState';
+import { IAccountBlock } from '../models/accountBlock.schema';
 import { BusinessModel } from '../models/business.model';
 import { IPlatformAuditLog, PlatformAuditLogModel } from '../models/platformAuditLog.model';
 import { SubscriptionModel } from '../models/subscription.model';
@@ -17,6 +18,7 @@ import { IUser, UserModel } from '../models/user.model';
 import { UserPointsModel } from '../models/userPoints.model';
 import { AuditActor } from './featureFlag.service';
 import { getEmailVerification } from './firebase.service';
+import { dashboardUrl } from './stripe.service';
 import {
     ACTIVE_BUSINESS_DAYS, businessActivityMatch, BusinessOverview, getBusinessOverviews, isActiveBusiness,
     REDEEM_TYPES, resetMetricsCache, transactionsByDay,
@@ -58,6 +60,7 @@ export const listBusinesses = async (query: {
         emailVerification: verification.get(b.id),
         createdAt: b.createdAt,
         isInternal: b.isInternal,
+        isBlocked: b.isBlocked,
         subscription: b.subscription,
         trialEnd: b.trialEnd,
         lastTransactionAt: b.lastTransactionAt,
@@ -65,14 +68,11 @@ export const listBusinesses = async (query: {
     })), found.length, query.page);
 };
 
-const stripeCustomerUrl = (customerId: string): string => {
-    const mode = process.env.STRIPE_SECRET_KEY?.includes('_test_') ? 'test/' : '';
-    return `https://dashboard.stripe.com/${mode}customers/${encodeURIComponent(customerId)}`;
-};
+const toBlock = (block?: IAccountBlock | null) => (block ? { at: block.at, reason: block.reason, by: block.by } : null);
 
 export const getBusiness = async (id: string) => {
     const business = await BusinessModel.findById(id, {
-        username: 1, email: 1, googleUid: 1, status: 1, createdAt: 1, timezone: 1, isInternal: 1, locations: 1,
+        username: 1, email: 1, googleUid: 1, status: 1, createdAt: 1, timezone: 1, isInternal: 1, block: 1, locations: 1,
     }).lean();
     if (!business) return null;
 
@@ -108,6 +108,7 @@ export const getBusiness = async (id: string) => {
         createdAt: business.createdAt,
         timezone: business.timezone,
         isInternal: business.isInternal === true,
+        block: toBlock(business.block),
         isActive: Boolean(total && total.last >= rollingPeriods(ACTIVE_BUSINESS_DAYS, now).current.$gte),
         branches: (business.locations ?? []).map((l) => ({
             id: String(l._id), name: l.name ?? null, address: l.formattedAddress || l.address, isMain: l.isMain === true,
@@ -118,7 +119,9 @@ export const getBusiness = async (id: string) => {
             trialEnd: subscription?.trialEnd ?? null,
             currentPeriodEnd: subscription?.currentPeriodEnd ?? null,
             cancelAtPeriodEnd: subscription?.cancelAtPeriodEnd ?? false,
-            stripeUrl: subscription ? stripeCustomerUrl(subscription.stripeCustomerId) : null,
+            canPauseBilling: canPauseBilling(subscription),
+            billingPause: subscription?.billingPause ?? null,
+            stripeUrl: subscription ? dashboardUrl(`customers/${encodeURIComponent(subscription.stripeCustomerId)}`) : null,
         },
         systems: systems.map((s) => ({ id: String(s._id), name: s.name, type: s.type, isActive: s.isActive })),
         customers: customers.length,
@@ -134,14 +137,15 @@ export const getBusiness = async (id: string) => {
 
 // ─── Clientes ─────────────────────────────────────────────────────────────────
 
-const CUSTOMER_FIELDS = { username: 1, email: 1, googleUid: 1, createdAt: 1, isInternal: 1, fcmToken: 1 } as const;
+const CUSTOMER_FIELDS = { username: 1, email: 1, googleUid: 1, createdAt: 1, isInternal: 1, block: 1, fcmToken: 1 } as const;
 
-const toCustomer = (user: Pick<IUser, '_id' | 'username' | 'email' | 'createdAt' | 'isInternal' | 'fcmToken'>) => ({
+const toCustomer = (user: Pick<IUser, '_id' | 'username' | 'email' | 'createdAt' | 'isInternal' | 'block' | 'fcmToken'>) => ({
     id: String(user._id),
     name: user.username,
     email: user.email,
     createdAt: user.createdAt,
     isInternal: user.isInternal === true,
+    isBlocked: Boolean(user.block),
     // Solo si existe: el token permitiría mandarle notificaciones
     pushRegistered: Boolean(user.fcmToken),
 });
@@ -188,6 +192,7 @@ export const getCustomer = async (id: string, actor: AuditActor) => {
 
     return {
         ...toCustomer(user),
+        block: toBlock(user.block),
         emailVerification: verification.get(id),
         businesses: visited
             .map((p) => ({
@@ -216,7 +221,8 @@ export const getCustomer = async (id: string, actor: AuditActor) => {
 export const ACCOUNT_TYPES = ['customer', 'business'] as const;
 export type AccountType = (typeof ACCOUNT_TYPES)[number];
 
-const accountModel = (type: AccountType) => (type === 'customer' ? UserModel : BusinessModel) as unknown as Model<{ isInternal?: boolean }>;
+export const accountModel = (type: AccountType) =>
+    (type === 'customer' ? UserModel : BusinessModel) as unknown as Model<{ isInternal?: boolean; block?: IAccountBlock | null }>;
 
 /** El cambio y su registro van en una transacción. false si la cuenta no existe. */
 export const setInternal = async (type: AccountType, id: string, isInternal: boolean, actor: AuditActor): Promise<boolean> => {

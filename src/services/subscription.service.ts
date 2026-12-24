@@ -106,6 +106,14 @@ export const activateSubscription = async (
         update.currentPeriodEnd = currentPeriodEnd;
     }
 
+    // La pausa era de la suscripción anterior, la nueva sí cobra
+    if (stripeSubscriptionId) {
+        await SubscriptionModel.updateOne(
+            { businessId, stripeSubscriptionId: { $ne: stripeSubscriptionId } },
+            { $unset: { billingPause: 1 } }
+        );
+    }
+
     const subscription = await SubscriptionModel.findOneAndUpdate(
         { businessId },
         update,
