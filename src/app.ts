@@ -20,8 +20,16 @@ import notificationRoutes from './routes/notification.routes';
 import passRoutes from './routes/pass.routes';
 import membershipRoutes from './routes/membership.routes';
 import appVersionRoutes from './routes/appVersion.routes';
+import flagRoutes from './routes/flag.routes';
+import platformAdminRoutes from './routes/platformAdmin.routes';
 
 const app = express();
+
+// Cuántos proxies hay delante (en Render, los que muestre /platform-admin/session).
+// Sin la variable, req.ip es la del último proxy: nadie puede falsificarla, pero
+// todas las visitas comparten el límite de solicitudes del panel.
+const trustProxyHops = Number(process.env.TRUST_PROXY_HOPS);
+if (Number.isInteger(trustProxyHops) && trustProxyHops > 0) app.set('trust proxy', trustProxyHops);
 
 // Webhook routes MUST come before express.json() for raw body parsing
 app.use('/webhooks', webhookRoutes);
@@ -101,5 +109,7 @@ app.use('/notifications', notificationRoutes);
 app.use('/passes', passRoutes);
 app.use('/memberships', membershipRoutes);
 app.use('/app-version', appVersionRoutes);
+app.use('/flags', flagRoutes);
+app.use('/platform-admin', platformAdminRoutes);
 
 export default app;

@@ -27,6 +27,12 @@ services:
         sync: false
       - key: LIFETIME_ACCESS_CODE
         sync: false
+      # uid de Firebase con acceso al panel /platform-admin. Vacío = nadie entra.
+      - key: PLATFORM_ADMIN_UIDS
+        sync: false
+      # Proxies delante del servidor; el panel muestra el número correcto.
+      - key: TRUST_PROXY_HOPS
+        sync: false
       # Dispositivos de mostrador: el access token dura un turno y el refresh
       # token 90 dias, de modo que una tablet usada a diario nunca vuelve a ver
       # la pantalla de login. El refresh token es revocable (vive en Mongo).

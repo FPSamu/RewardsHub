@@ -86,6 +86,8 @@ Required variables:
 - `JWT_REFRESH_SECRET` - Secret for refresh tokens
 - `ADMIN_SECRET` - Secret for internal endpoints (`x-admin-secret` header); they reject every request without it
 - `LIFETIME_ACCESS_CODE` - Code required for the lifetime plan (activation and checkout); no code works without it
+- `PLATFORM_ADMIN_UIDS` - Comma-separated Firebase uids allowed into `/platform-admin/*`; nobody gets in without it
+- `TRUST_PROXY_HOPS` - Number of proxies in front of the server (optional; the platform panel shows the right value)
 - `ALLOWED_ORIGINS` - Comma-separated list of allowed frontend URLs
 - `EMAIL_USER` - Email account for sending emails
 - `EMAIL_PASSWORD` - Email password or App Password (for Gmail)
@@ -150,6 +152,12 @@ See [POSTMAN_GUIDE.md](./POSTMAN_GUIDE.md) for detailed API documentation and te
 - **Rewards**: `/rewards/*`
 - **User Points**: `/user-points/*`
 - **Transactions**: `/transactions/*`
+- **Feature flags**: `GET /flags?app=client_app&platform=ios&version=1.2.3` (public, optional session)
+- **Platform admin**: `/platform-admin/*` (Google account listed in `PLATFORM_ADMIN_UIDS`)
+
+### Feature flags
+
+A flag turns on or off code that is already deployed. Defaults live in `src/config/featureFlags.ts`; changes made from the panel are stored in `featureFlags` and logged in `platformAuditLog`. Any endpoint behind a flag must also call `isFlagEnabled()`: hiding a button does not disable a feature. Remove a flag once its feature is on for everyone.
 
 ---
 
