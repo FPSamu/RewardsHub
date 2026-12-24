@@ -44,6 +44,12 @@ export const getSubscriptionByStripeSubscriptionId = async (stripeSubscriptionId
     return await SubscriptionModel.findOne({ stripeSubscriptionId });
 };
 
+/** Datos que solo Stripe conoce; membershipStatus no distingue una prueba de un pago. */
+export interface StripeDetails {
+    stripeStatus: string;
+    trialEnd: Date | null;
+}
+
 /**
  * Update subscription status
  */
@@ -52,10 +58,12 @@ export const updateSubscriptionStatus = async (
     status: MembershipStatus,
     currentPeriodStart?: Date,
     currentPeriodEnd?: Date,
-    cancelAtPeriodEnd?: boolean
+    cancelAtPeriodEnd?: boolean,
+    stripeDetails?: StripeDetails
 ) => {
     const update: any = {
         membershipStatus: status,
+        ...stripeDetails,
     };
 
     if (currentPeriodStart) update.currentPeriodStart = currentPeriodStart;
@@ -77,11 +85,13 @@ export const activateSubscription = async (
     planType: PlanType,
     stripeSubscriptionId?: string,
     currentPeriodStart?: Date,
-    currentPeriodEnd?: Date
+    currentPeriodEnd?: Date,
+    stripeDetails?: StripeDetails
 ) => {
     const update: any = {
         planType,
         membershipStatus: planType === 'lifetime_access' ? 'lifetime' : 'active',
+        ...stripeDetails,
     };
 
     if (stripeSubscriptionId) {

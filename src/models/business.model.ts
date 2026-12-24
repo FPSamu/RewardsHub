@@ -38,6 +38,7 @@ export interface IBusiness extends Document {
     isAdminPinTemporary?: boolean; // true until the business changes it
     googleUid?: string;
     branchPassHash?: string;      // contraseña de sucursal para acceso de cajeros (sin Google)
+    isInternal?: boolean;         // cuenta de prueba o del equipo: no cuenta en las métricas
 }
 
 const locationSchema = new Schema<ILocation>(
@@ -72,6 +73,7 @@ const businessSchema = new Schema<IBusiness>(
         isAdminPinTemporary: { type: Boolean, default: false },
         googleUid: { type: String },
         branchPassHash: { type: String },
+        isInternal: { type: Boolean },
     },
     { timestamps: false }
 );
@@ -120,6 +122,7 @@ businessSchema.set('toJSON', {
         delete ret.__v;
         delete ret.passHash;
         delete ret.branchPassHash;
+        delete ret.isInternal;
         if (ret.refreshTokens) delete ret.refreshTokens;
         if (ret.rotatedRefreshTokens) delete ret.rotatedRefreshTokens;
     },

@@ -75,6 +75,8 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 
+// Las búsquedas del panel llevan nombres y correos: no van al log
+morgan.token('url', (req: express.Request) => (req.originalUrl || req.url).replace(/([?&]q=)[^&]*/g, '$1…'));
 app.use(morgan('dev'));
 app.use(express.json());
 
