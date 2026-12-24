@@ -159,6 +159,19 @@ See [POSTMAN_GUIDE.md](./POSTMAN_GUIDE.md) for detailed API documentation and te
 
 A flag turns on or off code that is already deployed. Defaults live in `src/config/featureFlags.ts`; changes made from the panel are stored in `featureFlags` and logged in `platformAuditLog`. Any endpoint behind a flag must also call `isFlagEnabled()`: hiding a button does not disable a feature. Remove a flag once its feature is on for everyone.
 
+### Platform metrics
+
+`/platform-admin/summary`, `/timeseries`, `/attention`, `/businesses`, `/customers` and `/audit` feed the panel. Read this before changing them:
+
+- Accounts marked `isInternal` are left out unless `?includeInternal=true`.
+- Days start at midnight in Mexico City, not UTC (`src/helpers/mexicoTime.ts`).
+- `membershipStatus` stores Stripe trials as `active`. Use `subscriptionState()` to tell a trial from a paying business.
+- `isVerified` is true for every new account. Email verification comes from Firebase.
+- Redemptions are stored with type `subtract`, not `redeem`.
+- Opening a customer's detail is logged in `platformAuditLog`.
+
+`npm run backfill-stripe-status` fills `stripeStatus` and `trialEnd` on subscriptions created before 1.2.0. It only prints what it would change; add `-- --apply --db=NAME` to save.
+
 ---
 
 ## 📁 Additional Documentation

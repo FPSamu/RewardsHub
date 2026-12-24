@@ -1,6 +1,6 @@
 {
   "name": "rewardshub",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Universal platform for rewards and loyalty programs between businesses and clients",
   "main": "dist/index.js",
   "engines": {
@@ -20,6 +20,7 @@
     "gmail-help": "node scripts/gmail-help.js",
     "diagnose-isverified": "ts-node scripts/diagnose-isverified.ts",
     "count-accounts-without-google": "ts-node scripts/count-accounts-without-google.ts",
+    "backfill-stripe-status": "ts-node scripts/backfill-stripe-status.ts",
     "generate-secrets": "node scripts/generate-secrets.js"
   },
   "keywords": [],

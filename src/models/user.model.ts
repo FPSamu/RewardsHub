@@ -17,6 +17,8 @@ export interface IUser extends Document {
     resetPasswordExpires?: Date;
     googleUid?: string;
     fcmToken?: string;
+    /** Cuenta de prueba o del equipo: no cuenta en las métricas. Se marca desde el panel de la plataforma. */
+    isInternal?: boolean;
 }
 
 const userSchema = new Schema<IUser>(
@@ -34,6 +36,7 @@ const userSchema = new Schema<IUser>(
         resetPasswordExpires: { type: Date },
         googleUid: { type: String },
         fcmToken: { type: String },
+        isInternal: { type: Boolean },
     },
     { timestamps: false }
 );
@@ -86,6 +89,7 @@ userSchema.set('toJSON', {
         delete ret._id;
         delete ret.__v;
         delete ret.passHash;
+        delete ret.isInternal;
         // do not expose refresh tokens in serialized output
         if (ret.refreshTokens) delete ret.refreshTokens;
         if (ret.rotatedRefreshTokens) delete ret.rotatedRefreshTokens;

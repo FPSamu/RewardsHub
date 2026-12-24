@@ -10,6 +10,9 @@ export interface ISubscription extends Document {
     stripeSubscriptionId?: string;
     planType: PlanType;
     membershipStatus: MembershipStatus;
+    /** Estado tal cual lo da Stripe ('trialing', 'active'…). membershipStatus guarda las pruebas como 'active'. */
+    stripeStatus?: string;
+    trialEnd?: Date | null;
     currentPeriodStart?: Date;
     currentPeriodEnd?: Date;
     cancelAtPeriodEnd: boolean;
@@ -44,6 +47,8 @@ const subscriptionSchema = new Schema<ISubscription>(
             enum: ['active', 'past_due', 'canceled', 'lifetime', 'none'],
             default: 'none'
         },
+        stripeStatus: { type: String },
+        trialEnd: { type: Date },
         currentPeriodStart: { type: Date },
         currentPeriodEnd: { type: Date },
         cancelAtPeriodEnd: { type: Boolean, default: false }

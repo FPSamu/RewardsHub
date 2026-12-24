@@ -5,6 +5,7 @@ import * as subscriptionService from '../services/subscription.service';
 import * as businessService from '../services/business.service';
 import { PlanType } from '../models/subscription.model';
 import { SubscriptionModel } from '../models/subscription.model';
+import { stripeDetails } from '../helpers/stripeDetails';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
     apiVersion: '2026-02-25.clover',
@@ -85,6 +86,7 @@ const handleCheckoutSessionCompleted = async (session: Stripe.Checkout.Session) 
             subscriptionId,
             rawStart ? new Date(rawStart * 1000) : undefined,
             rawEnd   ? new Date(rawEnd   * 1000) : undefined,
+            stripeDetails(subscription),
         );
     } 
     // If it's a one-time payment (Lifetime Access)
@@ -114,7 +116,8 @@ const handleSubscriptionUpdated = async (subscription: Stripe.Subscription) => {
         status,
         rawStart ? new Date(rawStart * 1000) : undefined,
         rawEnd   ? new Date(rawEnd   * 1000) : undefined,
-        subscription.cancel_at_period_end
+        subscription.cancel_at_period_end,
+        stripeDetails(subscription)
     );
 };
 
@@ -125,7 +128,8 @@ const handleSubscriptionDeleted = async (subscription: Stripe.Subscription) => {
         'canceled',
         undefined,
         undefined,
-        false
+        false,
+        stripeDetails(subscription)
     );
 
     // Marcar el negocio como inactivo ahora que la suscripción expiró realmente

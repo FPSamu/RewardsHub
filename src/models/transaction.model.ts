@@ -103,6 +103,7 @@ transactionSchema.virtual('id').get(function (this: ITransaction) {
  * Compound indexes for efficient queries
  */
 transactionSchema.index({ userId: 1, businessId: 1 });
+transactionSchema.index({ createdAt: -1 }); // Métricas de toda la plataforma
 transactionSchema.index({ userId: 1, createdAt: -1 });
 transactionSchema.index({ businessId: 1, createdAt: -1 });
 transactionSchema.index({ businessId: 1, workShiftId: 1, createdAt: -1 }); // For shift reports
