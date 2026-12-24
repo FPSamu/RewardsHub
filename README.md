@@ -153,6 +153,7 @@ See [POSTMAN_GUIDE.md](./POSTMAN_GUIDE.md) for detailed API documentation and te
 - **User Points**: `/user-points/*`
 - **Transactions**: `/transactions/*`
 - **Feature flags**: `GET /flags?app=client_app&platform=ios&version=1.2.3` (public, optional session)
+- **Home card**: `GET /home-card?platform=ios` (public)
 - **Platform admin**: `/platform-admin/*` (Google account listed in `PLATFORM_ADMIN_UIDS`)
 
 ### Feature flags
@@ -183,6 +184,14 @@ A flag turns on or off code that is already deployed. Defaults live in `src/conf
 - `SUPPORT_EMAIL` sets the contact shown to a blocked account.
 
 `POST /platform-admin/businesses/:id/temporary-pin` emails the business a new temporary admin PIN.
+
+### Messages
+
+- `GET /platform-admin/emails` lists every email sent through `sendEmail()`, for 90 days. A new kind of email needs its own type in `src/models/emailLog.model.ts`. Never store the subject or the body: they carry PINs and reset links.
+- `accepted` means the mail server took the email, not that it arrived. Password resets requested on the website are sent by Firebase and do not appear.
+- `GET /platform-admin/pushes` lists the totals of each send, without recipients.
+- `/platform-admin/cards` manages the card on the customer app's home screen. Days are Mexico City days, the last one included. Two active cards cannot share dates and platform. Links must be `https`.
+
 
 ---
 

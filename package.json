@@ -1,6 +1,6 @@
 {
   "name": "rewardshub",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Universal platform for rewards and loyalty programs between businesses and clients",
   "main": "dist/index.js",
   "engines": {

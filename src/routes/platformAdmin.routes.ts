@@ -7,6 +7,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../middleware/asyncHandler.middleware';
 import { createPlatformAdminLimiter, requirePlatformAdmin } from '../middleware/platformAdmin.middleware';
+import * as cards from '../controllers/homeCard.controller';
 import * as ctrl from '../controllers/platformAdmin.controller';
 import * as blocks from '../controllers/platformBlock.controller';
 import * as metrics from '../controllers/platformMetrics.controller';
@@ -37,5 +38,12 @@ router.post('/accounts/:type/:id/unblock', asyncHandler(blocks.unblock));
 router.get('/businesses/:id/open-invoices', asyncHandler(blocks.openInvoices));
 router.post('/businesses/:id/temporary-pin', asyncHandler(blocks.temporaryPin));
 router.get('/audit', asyncHandler(metrics.listAudit));
+
+router.get('/emails', asyncHandler(metrics.listEmails));
+router.get('/pushes', asyncHandler(metrics.listPushes));
+router.get('/cards', asyncHandler(cards.listCards));
+router.post('/cards', asyncHandler(cards.createCard));
+router.patch('/cards/:id', asyncHandler(cards.updateCard));
+router.post('/cards/image', asyncHandler(cards.uploadImage));
 
 export default router;
