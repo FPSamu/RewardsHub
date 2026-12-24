@@ -82,8 +82,10 @@ cp .env.example .env
 
 Required variables:
 - `MONGO_URI` - MongoDB connection string
-- `JWT_SECRET` - Secret for JWT tokens
+- `JWT_SECRET` - Secret for JWT tokens (in production the server refuses to start without it)
 - `JWT_REFRESH_SECRET` - Secret for refresh tokens
+- `ADMIN_SECRET` - Secret for internal endpoints (`x-admin-secret` header); they reject every request without it
+- `LIFETIME_ACCESS_CODE` - Code required for the lifetime plan (activation and checkout); no code works without it
 - `ALLOWED_ORIGINS` - Comma-separated list of allowed frontend URLs
 - `EMAIL_USER` - Email account for sending emails
 - `EMAIL_PASSWORD` - Email password or App Password (for Gmail)

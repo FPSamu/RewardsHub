@@ -1,7 +1,6 @@
 import { RequestHandler } from 'express';
 import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'secret';
+import { JWT_SECRET } from '../config/jwtSecret';
 
 /**
  * Requires a valid admin PIN token (issued by POST /business/admin-pin/verify).

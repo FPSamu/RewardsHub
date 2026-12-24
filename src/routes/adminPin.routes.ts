@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { generatePin, verifyPin, changePin, resetPin } from '../controllers/adminPin.controller';
 import { authenticateBusiness } from '../middleware/business.middleware';
+import { requireAdminSecret } from '../middleware/adminSecret.middleware';
+import { asyncHandler } from '../middleware/asyncHandler.middleware';
 
 const router = Router();
 
 // Platform admin generates a temp PIN and emails it to the business
-router.post('/generate', generatePin);
+router.post('/generate', requireAdminSecret, asyncHandler(generatePin));
 
 // Business verifies their PIN → returns adminToken (30 min)
 router.post('/verify', authenticateBusiness, verifyPin);

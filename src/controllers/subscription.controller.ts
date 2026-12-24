@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import * as subscriptionService from '../services/subscription.service';
 import * as stripeService from '../services/stripe.service';
 import { PlanType } from '../models/subscription.model';
+import { secretMatches } from '../helpers/secrets';
 
 /**
  * Get current business subscription
@@ -26,15 +27,17 @@ export const getMySubscription = async (req: Request, res: Response) => {
 /**
  * Create a checkout session for subscription
  * POST /api/subscriptions/checkout
- * Body: { planType: 'monthly' | 'yearly' | 'lifetime_access' }
+ * Body: { planType: 'monthly' | 'yearly' | 'lifetime_access', code? }
+ * lifetime_access exige en `code` el valor de LIFETIME_ACCESS_CODE.
  */
 export const createCheckoutSession = async (req: Request, res: Response) => {
     try {
         const businessId = req.business!.id;
         // Allow 'plan' from frontend to map to 'planType'
-        let { planType, plan, successUrl: bodySuccessUrl, cancelUrl: bodyCancelUrl } = req.body as {
+        let { planType, plan, code, successUrl: bodySuccessUrl, cancelUrl: bodyCancelUrl } = req.body as {
             planType?: PlanType;
             plan?: PlanType;
+            code?: string;
             successUrl?: string;
             cancelUrl?: string;
         };
@@ -45,6 +48,11 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
 
         if (!planType || !['monthly', 'yearly', 'lifetime_access'].includes(planType)) {
             return res.status(400).json({ message: 'Invalid plan type' });
+        }
+
+        // Antes de crear nada en Stripe: sin código válido no hay plan de por vida
+        if (planType === 'lifetime_access' && !secretMatches(code, process.env.LIFETIME_ACCESS_CODE)) {
+            return res.status(400).json({ message: 'El plan de por vida requiere un código de activación válido' });
         }
 
         let subscription = await subscriptionService.getSubscriptionByBusinessId(businessId);
@@ -242,10 +250,8 @@ export const activateLifetime = async (req: Request, res: Response) => {
         const businessId = req.business!.id;
         const { code } = req.body;
 
-        // Simple hardcoded check for now, or implement a Code model
-        const validCode = process.env.LIFETIME_ACCESS_CODE || 'LIFETIME2025';
-
-        if (code !== validCode) {
+        // Sin LIFETIME_ACCESS_CODE configurado no hay código válido
+        if (!secretMatches(code, process.env.LIFETIME_ACCESS_CODE)) {
             return res.status(400).json({ message: 'Invalid activation code' });
         }
 

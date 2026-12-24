@@ -2,8 +2,8 @@ import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { Model } from 'mongoose';
+import { JWT_SECRET } from '../config/jwtSecret';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'secret';
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || `${JWT_SECRET}_refresh`;
 // Se aceptan los dos nombres: `render.yaml` y despliegues antiguos usan
 // JWT_*_IN, mientras que .env local usa ACCESS_/REFRESH_EXPIRES. Leer solo uno

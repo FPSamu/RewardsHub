@@ -37,16 +37,10 @@ export const triggerBusinessNotifications = async (
 /**
  * POST /notifications/run-batch
  * Runs the full notification batch across all users.
- * Only available in non-production or with the ADMIN_SECRET header.
+ * Protegido por requireAdminSecret (header x-admin-secret).
  */
-export const runBatch = async (req: Request, res: Response): Promise<void> => {
+export const runBatch = async (_req: Request, res: Response): Promise<void> => {
     try {
-        const adminSecret = process.env.ADMIN_SECRET;
-        if (adminSecret && req.headers['x-admin-secret'] !== adminSecret) {
-            res.status(403).json({ message: 'Forbidden' });
-            return;
-        }
-
         const result = await runNotificationBatch();
         res.json({ message: 'Batch completado', ...result });
     } catch (err: any) {
@@ -55,14 +49,8 @@ export const runBatch = async (req: Request, res: Response): Promise<void> => {
     }
 };
 
-export const runEngagement = async (req: Request, res: Response): Promise<void> => {
+export const runEngagement = async (_req: Request, res: Response): Promise<void> => {
     try {
-        const adminSecret = process.env.ADMIN_SECRET;
-        if (adminSecret && req.headers['x-admin-secret'] !== adminSecret) {
-            res.status(403).json({ message: 'Forbidden' });
-            return;
-        }
-
         const result = await runEngagementBatch();
         res.json({ message: 'Engagement batch completado', ...result });
     } catch (err: any) {

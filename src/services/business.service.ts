@@ -3,12 +3,14 @@ import crypto from 'crypto';
 import { BusinessModel, IBusiness, ILocation } from '../models/business.model';
 import * as geocodingService from './geocoding.service';
 
+/**
+ * DTO del negocio que circula por la app (req.business, respuestas). Nunca
+ * lleva hashes: quien necesite comparar contraseñas usa findCashierCredentials.
+ */
 const toPublic = (doc: IBusiness) => ({
     id: doc._id.toString(),
     username: doc.username,
     email: doc.email,
-    passHash: doc.passHash,
-    branchPassHash: doc.branchPassHash,
     status: doc.status,
     address: doc.address,
     locations: doc.locations || [],
@@ -68,6 +70,22 @@ export const verifyBusinessEmail = async (token: string) => {
 export const findBusinessByEmail = async (email: string) => {
     const doc = await BusinessModel.findOne({ email: email.toLowerCase() }).exec();
     return doc ? toPublic(doc as IBusiness) : undefined;
+};
+
+/**
+ * Uso interno de cashierLogin: el negocio más el hash contra el que se compara
+ * la contraseña de sucursal. No devolver `passwordHash` en ninguna respuesta.
+ *
+ * Cuentas creadas con Google requieren branchPassHash explícito (passwordHash
+ * undefined si falta); las de email/password usan su passHash.
+ */
+export const findCashierCredentials = async (email: string) => {
+    const doc = await BusinessModel.findOne({ email: email.toLowerCase() }).exec();
+    if (!doc) return undefined;
+    return {
+        business: toPublic(doc as IBusiness),
+        passwordHash: doc.branchPassHash ?? (doc.googleUid ? undefined : doc.passHash),
+    };
 };
 
 export const findBusinessById = async (id: string) => {
@@ -314,7 +332,13 @@ export const getAllBusinesses = async (
 ) => {
     if (latitude === undefined || longitude === undefined) {
         const docs = await BusinessModel.find({ status: 'active', isVerified: true }).limit(limit).exec();
-        return docs.map(doc => toPublic(doc as IBusiness));
+        // Endpoint público: solo lo necesario para mostrar el negocio en una lista
+        return docs.map(doc => ({
+            id: doc._id.toString(),
+            username: doc.username,
+            logoUrl: doc.logoUrl,
+            locations: doc.locations || [],
+        }));
     }
     return findNearbyBusinesses(latitude, longitude, 5000);
 };

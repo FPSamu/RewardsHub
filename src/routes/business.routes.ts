@@ -14,6 +14,7 @@ import {
 } from '../controllers/businessStats.controller';
 import { authenticateBusiness } from '../middleware/business.middleware';
 import { requireAdminPin } from '../middleware/adminPin.middleware';
+import { asyncHandler } from '../middleware/asyncHandler.middleware';
 import adminPinRoutes from './adminPin.routes';
 import workShiftRoutes from './workShift.routes';
 import reportRoutes from './report.routes';
@@ -32,9 +33,9 @@ router.delete('/me', authenticateBusiness, requireAdminPin, businessCtrl.deleteA
 router.post('/logo', authenticateBusiness, requireAdminPin, upload.single('logo'), businessCtrl.uploadLogo);
 
 // Email verification and password reset
-router.get('/verify-email', businessCtrl.verifyEmail);
-router.post('/forgot-password', businessCtrl.forgotPassword);
-router.post('/reset-password', businessCtrl.resetPassword);
+router.get('/verify-email', asyncHandler(businessCtrl.verifyEmail));
+router.post('/forgot-password', asyncHandler(businessCtrl.forgotPassword));
+router.post('/reset-password', asyncHandler(businessCtrl.resetPassword));
 
 // Contraseña de sucursal para cajeros
 router.post('/branch-password', authenticateBusiness, businessCtrl.createBranchPassword);

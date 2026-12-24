@@ -6,6 +6,9 @@ import * as authService from '../services/auth.service';
 import * as firebaseService from '../services/firebase.service';
 import { UserModel } from '../models/user.model';
 import { BusinessModel } from '../models/business.model';
+import { UserPointsModel } from '../models/userPoints.model';
+import { TransactionModel } from '../models/transaction.model';
+import { Types } from 'mongoose';
 
 // ── LOGIN ─────────────────────────────────────────────────────────────────────
 //
@@ -202,10 +205,26 @@ export const me = (req: Request, res: Response) => {
     });
 };
 
+/** ¿Es cliente del negocio? Tiene saldo en UserPoints o alguna transacción con él. */
+const isCustomerOf = async (userId: string, businessId: string): Promise<boolean> => {
+    if (!Types.ObjectId.isValid(userId)) return false;
+    const [points, transaction] = await Promise.all([
+        UserPointsModel.exists({ userId, 'businessPoints.businessId': businessId }),
+        TransactionModel.exists({ userId, businessId }),
+    ]);
+    return Boolean(points || transaction);
+};
+
+/** GET /auth/:id — un negocio consulta el nombre y correo de uno de SUS clientes. */
 export const getUserById = async (req: Request, res: Response) => {
+    const biz = req.business;
+    if (!biz) return res.status(401).json({ message: 'not authenticated' });
+
     const { id } = req.params;
     if (!id) return res.status(400).json({ message: 'user id is required' });
     try {
+        // 404 y no 403, para no revelar qué ids existen
+        if (!(await isCustomerOf(id, biz.id))) return res.status(404).json({ message: 'user not found' });
         const user = await userService.findUserById(id);
         if (!user) return res.status(404).json({ message: 'user not found' });
         return res.json({ id: user.id, username: user.username, email: user.email, profilePicture: user.profilePicture, createdAt: user.createdAt });
@@ -262,7 +281,7 @@ export const uploadProfilePicture = async (req: Request, res: Response) => {
 
 export const verifyEmail = async (req: Request, res: Response) => {
     const { token } = req.query;
-    if (!token) return res.status(400).json({ message: 'Token required' });
+    if (!token || typeof token !== 'string') return res.status(400).json({ message: 'Token required' });
 
     const user = await userService.verifyUserEmail(token as string);
     if (!user) return res.status(400).json({ message: 'Invalid or expired token' });
@@ -286,7 +305,7 @@ export const resendVerification = async (req: Request, res: Response) => {
 
 export const forgotPassword = async (req: Request, res: Response) => {
     const { email } = req.body;
-    if (!email) return res.status(400).json({ message: 'Email required' });
+    if (!email || typeof email !== 'string') return res.status(400).json({ message: 'Email required' });
 
     const token = await authService.generatePasswordResetToken(UserModel, email);
     if (token) {
@@ -303,7 +322,10 @@ export const forgotPassword = async (req: Request, res: Response) => {
 
 export const resetPassword = async (req: Request, res: Response) => {
     const { token, password } = req.body;
-    if (!token || !password) return res.status(400).json({ message: 'Token and password required' });
+    // typeof: un objeto en el JSON llegaría a Mongo como operador de consulta
+    if (!token || !password || typeof token !== 'string' || typeof password !== 'string') {
+        return res.status(400).json({ message: 'Token and password required' });
+    }
 
     const ok = await authService.resetPassword(UserModel, token, password);
     if (!ok) return res.status(400).json({ message: 'Invalid or expired token' });
@@ -356,24 +378,23 @@ export const refresh = async (req: Request, res: Response) => {
 
 export const cashierLogin = async (req: Request, res: Response) => {
     const { email, password } = req.body as { email: string; password: string };
-    if (!email || !password) {
+    // typeof: un objeto en el JSON haría fallar toLowerCase() / bcrypt fuera de un try
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
         return res.status(400).json({ message: 'email and password required' });
     }
 
-    const biz = await businessService.findBusinessByEmail(email);
-    if (!biz) return res.status(401).json({ message: 'invalid credentials' });
+    const credentials = await businessService.findCashierCredentials(email);
+    if (!credentials) return res.status(401).json({ message: 'invalid credentials' });
 
-    // Cuentas creadas con Google requieren branchPassHash explícito.
-    // Cuentas creadas con email/password usan su passHash como contraseña de sucursal.
-    if (!biz.branchPassHash && biz.registeredWithGoogle) {
+    const { business: biz, passwordHash } = credentials;
+    if (!passwordHash) {
         return res.status(403).json({
             code: 'NO_BRANCH_PASSWORD',
             message: 'This business has not set up a branch password yet',
         });
     }
 
-    const hashToCheck = biz.branchPassHash ?? biz.passHash;
-    const ok = await bcrypt.compare(password, hashToCheck);
+    const ok = await bcrypt.compare(password, passwordHash);
     if (!ok) return res.status(401).json({ message: 'invalid credentials' });
 
     const { accessToken, refreshToken } = authService.issueTokenPair(biz.id, 'business');

@@ -8,8 +8,6 @@ export interface Business {
   id: string;
   username: string;
   email: string;
-  passHash: string;
-  branchPassHash?: string;
   registeredWithGoogle: boolean;
   hasBranchPassword: boolean;
   status: 'active' | 'inactive';

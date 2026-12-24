@@ -6,7 +6,6 @@ const toPublic = (doc: IUser) => ({
     id: doc._id.toString(),
     username: doc.username,
     email: doc.email,
-    passHash: doc.passHash,
     profilePicture: doc.profilePicture,
     isVerified: doc.isVerified,
     createdAt: doc.createdAt.toISOString(),

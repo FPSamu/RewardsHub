@@ -1,6 +1,6 @@
 {
   "name": "rewardshub",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Universal platform for rewards and loyalty programs between businesses and clients",
   "main": "dist/index.js",
   "engines": {
@@ -19,6 +19,7 @@
     "verify-email": "ts-node scripts/verify-email.ts",
     "gmail-help": "node scripts/gmail-help.js",
     "diagnose-isverified": "ts-node scripts/diagnose-isverified.ts",
+    "count-accounts-without-google": "ts-node scripts/count-accounts-without-google.ts",
     "generate-secrets": "node scripts/generate-secrets.js"
   },
   "keywords": [],
@@ -26,7 +27,6 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "firebase-admin": "^13.8.0",
     "@aws-sdk/client-s3": "^3.946.0",
     "@types/bcryptjs": "^2.4.6",
     "@types/cors": "^2.8.12",
@@ -42,6 +42,7 @@
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^4.18.2",
+    "firebase-admin": "^13.8.0",
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.19.3",
@@ -50,11 +51,9 @@
     "nodemailer": "^6.10.1",
     "passkit-generator": "^3.5.7",
     "pdfkit": "^0.17.2",
-    "qrcode": "^1.5.4",
     "sharp": "^0.34.5",
     "stripe": "^20.0.0",
-    "typescript": "^5.3.3",
-    "uuid": "^13.0.0"
+    "typescript": "^5.3.3"
   },
   "devDependencies": {
     "@types/axios": "^0.9.36",
