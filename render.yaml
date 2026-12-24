@@ -21,6 +21,12 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      # Sin ADMIN_SECRET los endpoints internos (batches, PIN) responden 403;
+      # sin LIFETIME_ACCESS_CODE ningún código activa el plan de por vida.
+      - key: ADMIN_SECRET
+        sync: false
+      - key: LIFETIME_ACCESS_CODE
+        sync: false
       # Dispositivos de mostrador: el access token dura un turno y el refresh
       # token 90 dias, de modo que una tablet usada a diario nunca vuelve a ver
       # la pantalla de login. El refresh token es revocable (vive en Mongo).

@@ -7,7 +7,7 @@ import { BusinessModel } from '../models/business.model';
 
 export const verifyEmail = async (req: Request, res: Response) => {
     const { token } = req.query;
-    if (!token) return res.status(400).json({ message: 'Token required' });
+    if (!token || typeof token !== 'string') return res.status(400).json({ message: 'Token required' });
 
     const business = await businessService.verifyBusinessEmail(token as string);
     if (!business) return res.status(400).json({ message: 'Invalid or expired token' });
@@ -17,7 +17,7 @@ export const verifyEmail = async (req: Request, res: Response) => {
 
 export const forgotPassword = async (req: Request, res: Response) => {
     const { email } = req.body;
-    if (!email) return res.status(400).json({ message: 'Email required' });
+    if (!email || typeof email !== 'string') return res.status(400).json({ message: 'Email required' });
 
     console.log('🔵 [BUSINESS FORGOT PASSWORD] Request received for:', email);
 
@@ -45,7 +45,10 @@ export const forgotPassword = async (req: Request, res: Response) => {
 
 export const resetPassword = async (req: Request, res: Response) => {
     const { token, password } = req.body;
-    if (!token || !password) return res.status(400).json({ message: 'Token and password required' });
+    // typeof: un objeto en el JSON llegaría a Mongo como operador de consulta
+    if (!token || !password || typeof token !== 'string' || typeof password !== 'string') {
+        return res.status(400).json({ message: 'Token and password required' });
+    }
 
     const ok = await authService.resetPassword(BusinessModel, token, password);
     if (!ok) return res.status(400).json({ message: 'Invalid or expired token' });
@@ -149,7 +152,7 @@ export const getBusinessById = async (req: Request, res: Response) => {
         const business = await businessService.findBusinessById(id);
         if (!business) return res.status(404).json({ message: 'business not found' });
         return res.json({
-            id: business.id, username: business.username, email: business.email,
+            id: business.id, username: business.username,
             status: business.status, address: business.address,
             locations: business.locations, createdAt: business.createdAt, logoUrl: business.logoUrl
         });

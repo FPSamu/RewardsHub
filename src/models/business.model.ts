@@ -119,6 +119,7 @@ businessSchema.set('toJSON', {
         delete ret._id;
         delete ret.__v;
         delete ret.passHash;
+        delete ret.branchPassHash;
         if (ret.refreshTokens) delete ret.refreshTokens;
         if (ret.rotatedRefreshTokens) delete ret.rotatedRefreshTokens;
     },
