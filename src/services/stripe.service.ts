@@ -1,5 +1,6 @@
 import Stripe from 'stripe';
 import { PlanType } from '../models/subscription.model';
+import { TRIAL_DAYS } from '../helpers/trialPromo';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || '', {
     apiVersion: '2026-02-25.clover'
@@ -33,7 +34,8 @@ export const createCheckoutSession = async (
     businessId: string,
     planType: PlanType,
     successUrl: string,
-    cancelUrl: string
+    cancelUrl: string,
+    trialDays: number = TRIAL_DAYS
 ) => {
     const priceId = PLAN_PRICES[planType];
     
@@ -53,18 +55,19 @@ export const createCheckoutSession = async (
             },
         ],
         mode: isSubscription ? 'subscription' : 'payment',
-        allow_promotion_codes: true,
+        // Con la prueba ya alargada no se suma además un descuento de Stripe
+        allow_promotion_codes: trialDays === TRIAL_DAYS,
         success_url: successUrl,
         cancel_url: cancelUrl,
         metadata: {
             businessId,
             planType
         },
-        // First month free — card is required at checkout but never charged
+        // Free trial — card is required at checkout but never charged
         // until the trial ends; Stripe handles the auto-charge on its own.
         ...(isSubscription && {
             subscription_data: {
-                trial_period_days: 30,
+                trial_period_days: trialDays,
             },
         }),
     };
