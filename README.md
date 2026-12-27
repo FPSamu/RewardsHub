@@ -86,6 +86,7 @@ Required variables:
 - `JWT_REFRESH_SECRET` - Secret for refresh tokens
 - `ADMIN_SECRET` - Secret for internal endpoints (`x-admin-secret` header); they reject every request without it
 - `LIFETIME_ACCESS_CODE` - Code required for the lifetime plan (activation and checkout); no code works without it
+- `TRIAL_PROMO_CODES` - Comma-separated codes that give a 60-day trial instead of 30 on the first subscription; empty means no code works
 - `PLATFORM_ADMIN_UIDS` - Comma-separated Firebase uids allowed into `/platform-admin/*`; nobody gets in without it
 - `TRUST_PROXY_HOPS` - Number of proxies in front of the server (optional; the platform panel shows the right value)
 - `ALLOWED_ORIGINS` - Comma-separated list of allowed frontend URLs

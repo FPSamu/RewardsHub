@@ -3,6 +3,7 @@ import * as subscriptionService from '../services/subscription.service';
 import * as stripeService from '../services/stripe.service';
 import { PlanType } from '../models/subscription.model';
 import { secretMatches } from '../helpers/secrets';
+import { isTrialPromoCode, PROMO_TRIAL_DAYS, TRIAL_DAYS } from '../helpers/trialPromo';
 
 /**
  * Get current business subscription
@@ -27,17 +28,19 @@ export const getMySubscription = async (req: Request, res: Response) => {
 /**
  * Create a checkout session for subscription
  * POST /api/subscriptions/checkout
- * Body: { planType: 'monthly' | 'yearly' | 'lifetime_access', code? }
+ * Body: { planType: 'monthly' | 'yearly' | 'lifetime_access', code?, promoCode? }
  * lifetime_access exige en `code` el valor de LIFETIME_ACCESS_CODE.
+ * `promoCode` alarga la prueba gratis de la primera suscripción mensual o anual.
  */
 export const createCheckoutSession = async (req: Request, res: Response) => {
     try {
         const businessId = req.business!.id;
         // Allow 'plan' from frontend to map to 'planType'
-        let { planType, plan, code, successUrl: bodySuccessUrl, cancelUrl: bodyCancelUrl } = req.body as {
+        let { planType, plan, code, promoCode, successUrl: bodySuccessUrl, cancelUrl: bodyCancelUrl } = req.body as {
             planType?: PlanType;
             plan?: PlanType;
             code?: string;
+            promoCode?: string;
             successUrl?: string;
             cancelUrl?: string;
         };
@@ -55,7 +58,17 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
             return res.status(400).json({ message: 'El plan de por vida requiere un código de activación válido' });
         }
 
+        const hasPromo = planType !== 'lifetime_access' && !!promoCode;
+        if (hasPromo && !isTrialPromoCode(promoCode)) {
+            return res.status(400).json({ message: 'Ese código de promoción no es válido' });
+        }
+
         let subscription = await subscriptionService.getSubscriptionByBusinessId(businessId);
+
+        // Sin esto, cancelar y volver a usar el código daría meses gratis sin fin
+        if (hasPromo && subscription?.stripeSubscriptionId) {
+            return res.status(400).json({ message: 'El código de promoción solo sirve para tu primera suscripción' });
+        }
 
         // Auto-create subscription record for legacy users if missing
         if (!subscription) {
@@ -81,7 +94,8 @@ export const createCheckoutSession = async (req: Request, res: Response) => {
             businessId,
             planType,
             successUrl,
-            cancelUrl
+            cancelUrl,
+            hasPromo ? PROMO_TRIAL_DAYS : TRIAL_DAYS
         );
 
         res.json({ 

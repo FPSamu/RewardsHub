@@ -27,6 +27,9 @@ services:
         sync: false
       - key: LIFETIME_ACCESS_CODE
         sync: false
+      # Códigos de 60 días de prueba, separados por comas. Vacío = ninguno sirve.
+      - key: TRIAL_PROMO_CODES
+        sync: false
       # uid de Firebase con acceso al panel /platform-admin. Vacío = nadie entra.
       - key: PLATFORM_ADMIN_UIDS
         sync: false
